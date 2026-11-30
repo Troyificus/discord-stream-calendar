@@ -2,7 +2,7 @@ import { getLiveStream, twitchConfigured } from './twitch.js';
 import { findLineupFor } from './roster.js';
 import { claim, markPosted, postedSince } from './socialLog.js';
 import { postizConfigured, createPost, idsFromEnv } from './postiz.js';
-import { announceInDiscord, twitchUrl, joinNames, withHashtags, getGlobalHashtags } from './announce.js';
+import { announceInDiscord, twitchUrl, withHashtags, getGlobalHashtags } from './announce.js';
 import { createReminder } from './reminders.js';
 import { clipsEnabled, processClips, reminderNote } from './clips.js';
 
@@ -18,20 +18,19 @@ const REANNOUNCE_GAP_MS = 90 * 60 * 1000;
 let current = null; // { id, startedAt }
 let offlinePolls = 0;
 
+// The channel always speaks as itself. Roster names are Discord usernames, which mean
+// little to people on Bluesky or Threads, so they're left out.
 const TEMPLATES = [
-  (who, verb, game, link) => `${who} ${verb} live now with ${game}. Come hang out: ${link}`,
-  (who, verb, game, link) => `Going live: ${game} with ${who}. Pull up a chair: ${link}`,
-  (who, verb, game, link) => `We're live! ${who} ${verb} playing ${game} right now: ${link}`,
-  (who, verb, game, link) => `${game} time. ${who} ${verb} on now: ${link}`
+  (game, link) => `TNT Nerds is live now with ${game}! Come hang out: ${link}`,
+  (game, link) => `TNT Nerds is live! ${game} on the stream right now: ${link}`,
+  (game, link) => `TNT Nerds is live with ${game}. Pull up a chair: ${link}`,
+  (game, link) => `${game} time! TNT Nerds is live now: ${link}`
 ];
 
 export function buildLiveText(lineup, stream, globalTags = '') {
-  const names = [...(lineup?.attendees ?? []), ...(lineup?.guestNames ?? [])];
-  const who = names.length ? joinNames(names) : 'TNT Nerds';
-  const verb = names.length === 1 ? 'is' : 'are';
   const game = lineup?.game || stream?.game_name || 'something fun';
   const template = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)];
-  return withHashtags(template(who, verb, game, twitchUrl()), lineup?.hashtags, globalTags);
+  return withHashtags(template(game, twitchUrl()), lineup?.hashtags, globalTags);
 }
 
 async function handleWentLive(client, stream) {
