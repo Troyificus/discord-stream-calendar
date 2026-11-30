@@ -128,7 +128,8 @@ export default async function CalendarPage() {
               <input type="text" name="game" placeholder="Game" required />
               <input type="time" name="time" required />
               <input type="text" name="hashtags" placeholder="Hashtags (optional)" />
-              <span className="hint">Time is UK time. Hashtags left blank are kept as they were.</span>
+              <input type="number" name="capacity" min="1" max="20" placeholder="Capacity (optional)" />
+              <span className="hint">Time is UK time. Hashtags and capacity left blank are kept as they were.</span>
               <button type="submit">Save</button>
             </form>
 
@@ -178,7 +179,8 @@ export default async function CalendarPage() {
               <input type="text" name="game" placeholder="Game" required />
               <input type="time" name="time" required />
               <input type="text" name="hashtags" placeholder="Hashtags (optional)" />
-              <span className="hint">Time is UK time. Hashtags left blank are kept as they were.</span>
+              <input type="number" name="capacity" min="1" max="20" placeholder="Capacity (optional)" />
+              <span className="hint">Time is UK time. Hashtags and capacity left blank are kept as they were.</span>
               <button type="submit">Save</button>
             </form>
 

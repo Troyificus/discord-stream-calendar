@@ -12,6 +12,15 @@ async function getSessionUser() {
   return verifySessionToken(cookieStore.get('session')?.value);
 }
 
+// Optional capacity field on the Set a day / Set every weekday forms: blank means "leave as is".
+function optionalCapacity(formData) {
+  const raw = (formData.get('capacity') || '').toString().trim();
+  if (!raw) return {};
+  const capacity = Number(raw);
+  if (!Number.isInteger(capacity) || capacity < 1) throw new Error('Capacity must be a whole number of at least 1.');
+  return { capacity };
+}
+
 function check(error, context) {
   if (error) throw new Error(`${context}: ${error.message}`);
 }
@@ -157,13 +166,14 @@ export async function setGame(formData) {
   if (!game) throw new Error('Enter a game.');
   const startTimeUtc = parseTimeToUtc(date, time);
 
-  // Hashtags are optional here: left blank, the day keeps whatever it already had.
+  // Hashtags and capacity are optional here: left blank, the day keeps what it already had.
   const hashtags = normalizeHashtags(formData.get('hashtags'));
+  const capacityUpdate = optionalCapacity(formData);
 
   const day = await getOrCreateDay(date);
   const { error } = await supabaseAdmin
     .from('stream_days')
-    .update({ game, start_time_utc: startTimeUtc, ...(hashtags ? { hashtags } : {}), updated_at: new Date().toISOString() })
+    .update({ game, start_time_utc: startTimeUtc, ...(hashtags ? { hashtags } : {}), ...capacityUpdate, updated_at: new Date().toISOString() })
     .eq('id', day.id);
   check(error, 'Saving the game failed');
   revalidatePath('/');
@@ -249,13 +259,14 @@ export async function setRecurring(formData) {
   if (!matches.length) throw new Error(`No ${weekday}s left in that month.`);
 
   const hashtags = normalizeHashtags(formData.get('hashtags'));
+  const capacityUpdate = optionalCapacity(formData);
 
   for (const date of matches) {
     const startTimeUtc = parseTimeToUtc(date, time);
     const day = await getOrCreateDay(date);
     const { error } = await supabaseAdmin
       .from('stream_days')
-      .update({ game, start_time_utc: startTimeUtc, ...(hashtags ? { hashtags } : {}), updated_at: new Date().toISOString() })
+      .update({ game, start_time_utc: startTimeUtc, ...(hashtags ? { hashtags } : {}), ...capacityUpdate, updated_at: new Date().toISOString() })
       .eq('id', day.id);
     check(error, `Saving ${date} failed`);
   }
