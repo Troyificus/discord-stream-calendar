@@ -85,7 +85,7 @@ export default async function CalendarPage() {
     const capacity = day?.capacity ?? 4;
     const filled = attendees.length + guestNames.length;
     const open = Math.max(capacity - filled, 0);
-    const thumbnail = day?.game ? thumbnails[day.game.toLowerCase()] : undefined;
+    const thumbnail = day?.game ? thumbnails[day.game.trim().toLowerCase()] : undefined;
 
     dayStats.set(date, { day, attendees, guestNames, capacity, filled, open, thumbnail });
   }

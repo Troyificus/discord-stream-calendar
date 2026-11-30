@@ -151,7 +151,7 @@ export async function setGame(formData) {
   if (!user?.isAdmin) throw new Error('Admin only.');
 
   const date = formData.get('date');
-  const game = formData.get('game');
+  const game = (formData.get('game') || '').trim().replace(/\s+/g, ' ');
   const time = formData.get('time');
   if (!date) throw new Error('Pick a date.');
   if (!game) throw new Error('Enter a game.');
@@ -237,7 +237,7 @@ export async function setRecurring(formData) {
   if (!user?.isAdmin) throw new Error('Admin only.');
 
   const weekday = formData.get('weekday');
-  const game = formData.get('game');
+  const game = (formData.get('game') || '').trim().replace(/\s+/g, ' ');
   const time = formData.get('time');
   const monthOffset = Number(formData.get('monthOffset') || 0);
   if (!game) throw new Error('Enter a game.');

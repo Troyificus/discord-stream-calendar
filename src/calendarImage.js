@@ -78,7 +78,7 @@ async function loadThumbnailImages(allDates, dayInfo, thumbnails) {
   for (const date of allDates) {
     const info = dayInfo.get(date);
     if (!info?.game) continue;
-    const url = thumbnails[info.game.toLowerCase()];
+    const url = thumbnails[info.game.trim().toLowerCase()];
     if (!url || images.has(url)) continue;
     if (imageCache.has(url)) {
       images.set(url, imageCache.get(url));
@@ -131,7 +131,7 @@ function drawMonthBlock(ctx, title, dates, dayInfo, thumbnails, images, top) {
     const dayNum = Number(date.slice(-2));
     const info = dayInfo.get(date);
     const isToday = date === today;
-    const thumbUrl = info?.game ? thumbnails[info.game.toLowerCase()] : undefined;
+    const thumbUrl = info?.game ? thumbnails[info.game.trim().toLowerCase()] : undefined;
     const thumbImg = thumbUrl ? images.get(thumbUrl) : undefined;
 
     // Base cell fill / thumbnail

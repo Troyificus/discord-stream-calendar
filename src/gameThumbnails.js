@@ -9,7 +9,7 @@ export async function getThumbnailMap() {
   }
   const map = {};
   for (const row of data ?? []) {
-    map[row.tag.toLowerCase()] = row.image_url;
+    map[row.tag.trim().toLowerCase()] = row.image_url;
   }
   return map;
 }
