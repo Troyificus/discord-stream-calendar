@@ -4,7 +4,7 @@ import { renderCalendarImage } from './calendarImage.js';
 import { getThumbnailMap } from './gameThumbnails.js';
 import { weekdayAbbr } from './embedBuilder.js';
 import { claim, getEntry, markPosted } from './socialLog.js';
-import { postizConfigured, createPost, deletePost, uploadImage, idsFromEnv } from './postiz.js';
+import { postizConfigured, createPost, deletePost, uploadMedia, idsFromEnv } from './postiz.js';
 import { announceInDiscord, twitchUrl, withHashtags, getGlobalHashtags, MAX_POST_LENGTH } from './announce.js';
 import { ukParts, addDays, mondayOf, ukLocalToDate, formatUkTime } from './ukTime.js';
 
@@ -41,14 +41,17 @@ export async function publishWeek(client, weekStart, { fromDate = null } = {}) {
   if (!scheduled.size) return 'Nothing scheduled that week, so nothing was posted.';
 
   const thumbnails = await getThumbnailMap();
+  // Drawn at double size as a JPEG: sharp when phones enlarge it, and small enough for
+  // Bluesky's 1 MB image limit.
   const image = await renderCalendarImage(
     [{ title: `TNT Nerds: week of ${prettyDate(weekStart)}`, dates }],
     scheduled,
-    thumbnails
+    thumbnails,
+    { scale: 2, format: 'jpeg' }
   );
   const text = buildWeeklyText(scheduled, await getGlobalHashtags());
 
-  const discordMessage = await announceInDiscord(client, { content: text, files: [new AttachmentBuilder(image, { name: 'schedule.png' })] });
+  const discordMessage = await announceInDiscord(client, { content: text, files: [new AttachmentBuilder(image, { name: 'schedule.jpg' })] });
 
   const channels = idsFromEnv('POSTIZ_WEEKLY_CHANNELS');
   if (!postizConfigured() || !channels.length) {
@@ -69,7 +72,7 @@ export async function publishWeek(client, weekStart, { fromDate = null } = {}) {
     }
   }
 
-  const media = await uploadImage(image, `tnt-schedule-${weekStart}.png`);
+  const media = await uploadMedia(image, `tnt-schedule-${weekStart}.jpg`, 'image/jpeg');
   const postId = await createPost({
     integrationIds: channels,
     content: text,

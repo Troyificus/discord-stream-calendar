@@ -235,7 +235,8 @@ function drawMonthBlock(ctx, title, dates, dayInfo, thumbnails, images, top) {
 // months: [{ title, dates }, ...] - one block per month, drawn stacked top to bottom.
 // dayInfo: Map keyed by ISO date -> { game, start_time_utc, attendees, guestNames, open, full }, covering all months.
 // thumbnails: { "game name lowercase": "https://..." }
-export async function renderCalendarImage(months, dayInfo, thumbnails = {}) {
+// options.scale: draw at N times the size (sharper, for social posts). options.format: 'png' or 'jpeg'.
+export async function renderCalendarImage(months, dayInfo, thumbnails = {}, { scale = 1, format = 'png' } = {}) {
   const allDates = months.flatMap((m) => m.dates);
   const width = CELL_W * 7 + PAD * 2;
   const blockHeights = months.map((m) => monthBlockHeight(m.dates));
@@ -243,8 +244,10 @@ export async function renderCalendarImage(months, dayInfo, thumbnails = {}) {
 
   const images = await loadThumbnailImages(allDates, dayInfo, thumbnails);
 
-  const canvas = createCanvas(width, height);
+  const canvas = createCanvas(width * scale, height * scale);
   const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.imageSmoothingQuality = 'high';
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, width, height);
@@ -255,5 +258,5 @@ export async function renderCalendarImage(months, dayInfo, thumbnails = {}) {
     top += blockHeights[i] + MONTH_GAP;
   });
 
-  return canvas.toBuffer('image/png');
+  return format === 'jpeg' ? canvas.toBuffer('image/jpeg', 90) : canvas.toBuffer('image/png');
 }
