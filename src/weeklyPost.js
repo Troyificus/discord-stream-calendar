@@ -47,7 +47,7 @@ export async function publishWeek(client, weekStart, { fromDate = null } = {}) {
     [{ title: `TNT Nerds: week of ${prettyDate(weekStart)}`, dates }],
     scheduled,
     thumbnails,
-    { scale: 2, format: 'jpeg' }
+    { scale: 2, format: 'jpeg', publicView: true }
   );
   const text = buildWeeklyText(scheduled, await getGlobalHashtags());
 

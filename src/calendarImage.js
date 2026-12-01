@@ -98,7 +98,49 @@ async function loadThumbnailImages(allDates, dayInfo, thumbnails) {
   return images;
 }
 
-function drawMonthBlock(ctx, title, dates, dayInfo, thumbnails, images, top) {
+// Splits text into lines that fit maxWidth with the current font, at most maxLines
+// (the last line gets an ellipsis if it had to be cut).
+function wrapText(ctx, text, maxWidth, maxLines) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth || !line) {
+      line = candidate;
+    } else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+    lines[maxLines - 1] = `${last}…`;
+  }
+  return lines;
+}
+
+// Public version of a day: just the game (bigger, up to 3 lines) and the time, at the
+// bottom of the cell over the darkened thumbnail.
+function drawPublicCellText(ctx, info, x, y) {
+  const maxWidth = CELL_W - 20;
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillStyle = COLORS.goldLight;
+  const timeText = info.start_time_utc ? `${formatUKTime(info.start_time_utc)} UK` : 'TIME TBC';
+  strokedText(ctx, timeText, x + 10, y + CELL_H - 12);
+
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillStyle = COLORS.text;
+  const lines = wrapText(ctx, (info.game || 'Game tbc').toUpperCase(), maxWidth, 3);
+  const lineHeight = 19;
+  const firstLineY = y + CELL_H - 34 - (lines.length - 1) * lineHeight;
+  lines.forEach((line, i) => strokedText(ctx, line, x + 10, firstLineY + i * lineHeight));
+}
+
+function drawMonthBlock(ctx, title, dates, dayInfo, thumbnails, images, top, publicView = false) {
   const firstWeekday = (new Date(`${dates[0]}T00:00:00Z`).getUTCDay() + 6) % 7;
   const rows = rowsForMonth(dates);
   const today = todayISOInUK();
@@ -130,7 +172,8 @@ function drawMonthBlock(ctx, title, dates, dayInfo, thumbnails, images, top) {
     const date = dates[dateIndex];
     const dayNum = Number(date.slice(-2));
     const info = dayInfo.get(date);
-    const isToday = date === today;
+    // The public (social media) version has no 'today' highlight: it's seen days later.
+    const isToday = !publicView && date === today;
     const thumbUrl = info?.game ? thumbnails[info.game.trim().toLowerCase()] : undefined;
     const thumbImg = thumbUrl ? images.get(thumbUrl) : undefined;
 
@@ -158,7 +201,8 @@ function drawMonthBlock(ctx, title, dates, dayInfo, thumbnails, images, top) {
     let outlineColor = COLORS.border;
     let glow = null;
     if (info?.game) {
-      outlineColor = info.full ? COLORS.green : COLORS.red;
+      // Public version: one neutral gold outline (slot status means nothing to outsiders).
+      outlineColor = publicView ? COLORS.gold : info.full ? COLORS.green : COLORS.red;
       glow = outlineColor;
     }
     if (isToday) {
@@ -185,7 +229,9 @@ function drawMonthBlock(ctx, title, dates, dayInfo, thumbnails, images, top) {
     ctx.font = 'bold 16px sans-serif';
     strokedText(ctx, String(dayNum), x + 10, y + 22);
 
-    if (info) {
+    if (info && publicView) {
+      drawPublicCellText(ctx, info, x, y);
+    } else if (info) {
       ctx.font = 'bold 12px sans-serif';
       ctx.fillStyle = info.game ? COLORS.text : COLORS.muted;
       const gameLabel = (info.game || 'game tbc').toUpperCase();
@@ -236,7 +282,9 @@ function drawMonthBlock(ctx, title, dates, dayInfo, thumbnails, images, top) {
 // dayInfo: Map keyed by ISO date -> { game, start_time_utc, attendees, guestNames, open, full }, covering all months.
 // thumbnails: { "game name lowercase": "https://..." }
 // options.scale: draw at N times the size (sharper, for social posts). options.format: 'png' or 'jpeg'.
-export async function renderCalendarImage(months, dayInfo, thumbnails = {}, { scale = 1, format = 'png' } = {}) {
+// options.publicView: for social media, show only game, thumbnail and time (no names,
+// open slots or status colours).
+export async function renderCalendarImage(months, dayInfo, thumbnails = {}, { scale = 1, format = 'png', publicView = false } = {}) {
   const allDates = months.flatMap((m) => m.dates);
   const width = CELL_W * 7 + PAD * 2;
   const blockHeights = months.map((m) => monthBlockHeight(m.dates));
@@ -254,9 +302,72 @@ export async function renderCalendarImage(months, dayInfo, thumbnails = {}, { sc
 
   let top = PAD;
   months.forEach((month, i) => {
-    drawMonthBlock(ctx, month.title, month.dates, dayInfo, thumbnails, images, top);
+    drawMonthBlock(ctx, month.title, month.dates, dayInfo, thumbnails, images, top, publicView);
     top += blockHeights[i] + MONTH_GAP;
   });
 
   return format === 'jpeg' ? canvas.toBuffer('image/jpeg', 90) : canvas.toBuffer('image/png');
+}
+
+// A single stream announcement card for the morning post: the game's thumbnail filling
+// the frame, darkened at the bottom, with "TONIGHT · 20:30 UK", the game name and the
+// channel address. 1200x675 (16:9), which every platform shows uncropped.
+export async function renderDayCard(info, thumbnails = {}, { whenLabel, channel = 'twitch.tv/tntnerds' } = {}) {
+  const W = 1200;
+  const H = 675;
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const images = await loadThumbnailImages([info.date], new Map([[info.date, info]]), thumbnails);
+  const url = info.game ? thumbnails[info.game.trim().toLowerCase()] : undefined;
+  const img = url ? images.get(url) : undefined;
+  if (img) {
+    drawCover(ctx, img, 0, 0, W, H);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#1d1b2e');
+    g.addColorStop(1, COLORS.bg);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  const shade = ctx.createLinearGradient(0, H, 0, 0);
+  shade.addColorStop(0, 'rgba(10,10,12,0.95)');
+  shade.addColorStop(0.5, 'rgba(10,10,12,0.6)');
+  shade.addColorStop(1, 'rgba(10,10,12,0.15)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, W - 6, H - 6);
+
+  const left = 60;
+  ctx.textBaseline = 'alphabetic';
+
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillStyle = COLORS.goldLight;
+  strokedText(ctx, 'TNT NERDS', left, 80);
+
+  ctx.font = 'bold 84px sans-serif';
+  ctx.fillStyle = COLORS.text;
+  const lines = wrapText(ctx, (info.game || 'Stream').toUpperCase(), W - left * 2, 2);
+  const lineHeight = 92;
+  const firstY = H - 150 - (lines.length - 1) * lineHeight;
+  ctx.lineWidth = 4;
+  lines.forEach((line, i) => strokedText(ctx, line, left, firstY + i * lineHeight));
+
+  ctx.font = 'bold 44px sans-serif';
+  ctx.fillStyle = COLORS.goldLight;
+  strokedText(ctx, whenLabel || '', left, H - 80);
+
+  ctx.font = '30px sans-serif';
+  ctx.fillStyle = '#d8d4c8';
+  const cw = ctx.measureText(channel).width;
+  strokedText(ctx, channel, W - left - cw, H - 80);
+
+  return canvas.toBuffer('image/jpeg', 90);
 }

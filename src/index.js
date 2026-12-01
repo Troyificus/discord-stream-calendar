@@ -5,6 +5,7 @@ import { startLiveWatcher } from './liveWatcher.js';
 import { startReminderLoop, isReminderButton, handleReminderButton } from './reminders.js';
 import { startWeeklyLoop, postScheduleNow } from './weeklyPost.js';
 import { clipsEnabled, processClips } from './clips.js';
+import { startMorningLoop, postMorning } from './morningPost.js';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
@@ -29,6 +30,7 @@ client.once('clientReady', () => {
   startLiveWatcher(client);
   startReminderLoop(client);
   startWeeklyLoop(client);
+  startMorningLoop(client);
 });
 
 const ADMIN_COMMANDS = {
@@ -37,6 +39,7 @@ const ADMIN_COMMANDS = {
     return 'Calendar posted.';
   },
   'schedule-post': () => postScheduleNow(client),
+  'morning-post': () => postMorning(client, { force: true }),
   clips: async (interaction) => {
     if (!clipsEnabled()) return 'Clips are not set up yet: Twitch, Postiz and clip channels are needed in .env.';
     const hours = interaction.options.getInteger('hours') ?? 12;

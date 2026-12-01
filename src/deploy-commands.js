@@ -9,6 +9,9 @@ const commands = [
     .setName('schedule-post')
     .setDescription('Post the stream schedule to Discord and socials now, replacing any not yet published (admin)'),
   new SlashCommandBuilder()
+    .setName('morning-post')
+    .setDescription("Post today's stream announcement now, if it hasn't gone out yet (admin)"),
+  new SlashCommandBuilder()
     .setName('clips')
     .setDescription('Turn recent Twitch clips into vertical shorts, saved as drafts in Postiz (admin)')
     .addIntegerOption((o) => o.setName('hours').setDescription('How far back to look, in hours (default 12)').setMinValue(1).setMaxValue(168))
