@@ -49,8 +49,8 @@ export function idsFromEnv(name) {
 // Threads only allows one topic tag per post (the first one counts, the rest are clutter),
 // so keep the first hashtag and drop the others. Game tags come before global tags in our
 // posts, so this keeps the stream's first game tag, or the first global tag if it has none.
-export function keepFirstHashtag(content) {
-  let kept = false;
+export function keepFirstHashtag(content, { keepNone = false } = {}) {
+  let kept = keepNone;
   const stripped = content.replace(/(^|\s)#[\p{L}\p{N}_]+/gu, (match, lead) => {
     if (kept) return lead === '\n' ? '\n' : '';
     kept = true;
@@ -64,8 +64,11 @@ export function keepFirstHashtag(content) {
     .trim();
 }
 
-function contentFor(identifier, content) {
-  return identifier === 'threads' ? keepFirstHashtag(content) : content;
+// threadsTag: if given, Threads gets this tag instead of any from the text.
+function contentFor(identifier, content, threadsTag) {
+  if (identifier !== 'threads') return content;
+  if (threadsTag) return `${keepFirstHashtag(content, { keepNone: true })}\n\n${threadsTag}`;
+  return keepFirstHashtag(content);
 }
 
 function settingsFor(identifier) {
@@ -95,7 +98,7 @@ export function uploadImage(buffer, filename) {
 // Sends one post to several channels. type: 'now', 'schedule' or 'draft' (saved in Postiz for
 // you to review, nothing is published). image: an uploaded image or video ({ id, path }).
 // Returns the first Postiz post ID (deleting it removes the whole group), or null if nothing was sent.
-export async function createPost({ integrationIds, content, image = null, type = 'now', date = new Date() }) {
+export async function createPost({ integrationIds, content, image = null, type = 'now', date = new Date(), threadsTag = null }) {
   if (!integrationIds.length) return null;
 
   const integrations = await listIntegrations();
@@ -116,7 +119,7 @@ export async function createPost({ integrationIds, content, image = null, type =
     }
     posts.push({
       integration: { id },
-      value: [{ content: contentFor(integration.identifier, content), image: image ? [image] : [] }],
+      value: [{ content: contentFor(integration.identifier, content, threadsTag), image: image ? [image] : [] }],
       settings: settingsFor(integration.identifier)
     });
   }

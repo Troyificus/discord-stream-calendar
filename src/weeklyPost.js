@@ -78,7 +78,9 @@ export async function publishWeek(client, weekStart, { fromDate = null } = {}) {
     content: text,
     image: media,
     type: stillScheduled ? 'schedule' : 'now',
-    date: stillScheduled ? publishAt : new Date()
+    date: stillScheduled ? publishAt : new Date(),
+    // Threads allows one tag: the schedule post always uses this one there.
+    threadsTag: process.env.WEEKLY_THREADS_TAG ?? '#varietystreamer'
   });
   await markPosted('weekly', weekStart, postId);
   if (!postId) return `Postiz didn't accept the post for any channel - check the bot logs. ${discordMessage ? 'It did go to Discord.' : ''}`.trim();
