@@ -6,6 +6,7 @@ import { startReminderLoop, isReminderButton, handleReminderButton } from './rem
 import { startWeeklyLoop, postScheduleNow } from './weeklyPost.js';
 import { clipsEnabled, processClips } from './clips.js';
 import { startMorningLoop, postMorning } from './morningPost.js';
+import { startYouTubeWatcher } from './youtubeWatcher.js';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
@@ -31,6 +32,7 @@ client.once('clientReady', () => {
   startReminderLoop(client);
   startWeeklyLoop(client);
   startMorningLoop(client);
+  startYouTubeWatcher(client);
 });
 
 const ADMIN_COMMANDS = {
