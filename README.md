@@ -37,7 +37,7 @@ Each part switches itself off if its settings in `.env` are blank, so you can tu
 
 | Feature | What it does | Needs |
 |---|---|---|
-| Going live posts | Checks Twitch every minute. When the channel goes live it posts who's on and what game (from the roster) to Discord and your socials. Never double posts, ignores short drops/restarts, and won't announce a stream late if the bot was down. | `TWITCH_*`, plus `DISCORD_ANNOUNCE_CHANNEL_ID` and/or Postiz |
+| Going live posts | Checks Twitch every minute. When the channel goes live it posts who's on and what game (from the roster) to Discord and your socials (with a LIVE NOW game card, so Instagram gets it too). Never double posts, ignores short drops/restarts, and won't announce a stream late if the bot was down. | `TWITCH_*`, plus `DISCORD_ANNOUNCE_CHANNEL_ID` and/or Postiz |
 | After stream reminder | ~5 minutes after the stream ends, DMs you one small job with Done / Snooze 1 hour / Skip buttons. One follow up nudge after 2 hours, then it stops. A new stream replaces an unanswered reminder. `REMINDER_MODE=mine` only pings after streams you're on the roster for. | `TWITCH_*`, `REMINDER_DISCORD_USER_ID` |
 | Weekly schedule | Sunday 18:00 UK: posts next week's schedule (text + image) in Discord, and schedules it on socials for Monday 09:00. If the roster is empty it keeps checking until the day ends. `/schedule-post` re-posts it any time after changes, replacing the socials post if it hasn't gone out yet. | Postiz and/or `DISCORD_ANNOUNCE_CHANNEL_ID` |
 
@@ -49,7 +49,7 @@ Each part switches itself off if its settings in `.env` are blank, so you can tu
    Fill in `POSTIZ_API_URL` and `POSTIZ_API_KEY`, then list channel IDs with
    `docker compose run --rm discord-stream-calendar npm run postiz-channels`
    and paste the ones you want into `POSTIZ_LIVE_CHANNELS` / `POSTIZ_WEEKLY_CHANNELS`.
-   TikTok and YouTube are skipped automatically (they need video); Instagram only gets the weekly post (it needs an image).
+   TikTok and YouTube are skipped automatically (they need video); Instagram needs an image, which every post now includes (the going live post uses a LIVE NOW card).
 4. Your Discord user ID into `REMINDER_DISCORD_USER_ID`. Make sure you allow DMs from server members for this server.
 5. `npm run deploy-commands` (adds `/schedule-post`), then `docker compose up -d --build`.
 6. Check `docker compose logs -f`: it says which features are off and why.

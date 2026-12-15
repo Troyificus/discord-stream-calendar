@@ -1,7 +1,10 @@
 import { getLiveStream, twitchConfigured } from './twitch.js';
 import { findLineupFor } from './roster.js';
 import { claim, markPosted, postedSince } from './socialLog.js';
-import { postizConfigured, createPost, idsFromEnv } from './postiz.js';
+import { postizConfigured, createPost, uploadMedia, idsFromEnv } from './postiz.js';
+import { renderDayCard } from './calendarImage.js';
+import { getThumbnailMap } from './gameThumbnails.js';
+import { ukParts } from './ukTime.js';
 import { announceInDiscord, twitchUrl, withHashtags, getGlobalHashtags } from './announce.js';
 import { createReminder } from './reminders.js';
 import { clipsEnabled, processClips, reminderNote } from './clips.js';
@@ -33,6 +36,27 @@ export function buildLiveText(lineup, stream, globalTags = '') {
   return withHashtags(template(game, twitchUrl()), lineup?.hashtags, globalTags);
 }
 
+// A "LIVE NOW" card (same look as the morning post) so image-only platforms like
+// Instagram get the going live post too. If it can't be made, the post goes out as
+// text only and those platforms are skipped, as before.
+async function liveCard(lineup, stream, startedAt) {
+  try {
+    const info = {
+      ...(lineup ?? {}),
+      date: lineup?.date ?? ukParts(startedAt).isoDate,
+      game: lineup?.game || stream?.game_name || null
+    };
+    const card = await renderDayCard(info, await getThumbnailMap(), {
+      whenLabel: 'LIVE NOW',
+      channel: twitchUrl().replace(/^https:\/\//, '')
+    });
+    return await uploadMedia(card, `tnt-live-${stream.id}.jpg`, 'image/jpeg');
+  } catch (err) {
+    console.error('Going live image failed, posting text only:', err);
+    return null;
+  }
+}
+
 async function handleWentLive(client, stream) {
   const startedAt = new Date(stream.started_at);
   if (!(await claim('live', stream.id))) return; // already handled (e.g. bot restarted mid-stream)
@@ -55,7 +79,8 @@ async function handleWentLive(client, stream) {
   let postizId = null;
   if (postizConfigured()) {
     try {
-      postizId = await createPost({ integrationIds: idsFromEnv('POSTIZ_LIVE_CHANNELS'), content: text, type: 'now' });
+      const image = await liveCard(lineup, stream, startedAt);
+      postizId = await createPost({ integrationIds: idsFromEnv('POSTIZ_LIVE_CHANNELS'), content: text, image, type: 'now' });
     } catch (err) {
       console.error('Postiz going live post failed:', err);
     }
