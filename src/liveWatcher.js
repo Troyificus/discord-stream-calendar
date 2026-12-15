@@ -1,7 +1,7 @@
 import { getLiveStream, twitchConfigured } from './twitch.js';
 import { findLineupFor } from './roster.js';
 import { claim, markPosted, postedSince } from './socialLog.js';
-import { postizConfigured, createPost, uploadMedia, idsFromEnv } from './postiz.js';
+import { postizConfigured, createPost, uploadMedia, idsFromEnv, includesInstagram } from './postiz.js';
 import { renderDayCard } from './calendarImage.js';
 import { getThumbnailMap } from './gameThumbnails.js';
 import { ukParts } from './ukTime.js';
@@ -39,22 +39,27 @@ export function buildLiveText(lineup, stream, globalTags = '') {
 // A "LIVE NOW" card (same look as the morning post) so image-only platforms like
 // Instagram get the going live post too. If it can't be made, the post goes out as
 // text only and those platforms are skipped, as before.
-async function liveCard(lineup, stream, startedAt) {
+// Instagram gets a portrait version of the card.
+async function liveCard(lineup, stream, startedAt, ids) {
+  const info = {
+    ...(lineup ?? {}),
+    date: lineup?.date ?? ukParts(startedAt).isoDate,
+    game: lineup?.game || stream?.game_name || null
+  };
+  const options = { whenLabel: 'LIVE NOW', channel: twitchUrl().replace(/^https:\/\//, '') };
+  let image = null;
+  let instagramImage = null;
   try {
-    const info = {
-      ...(lineup ?? {}),
-      date: lineup?.date ?? ukParts(startedAt).isoDate,
-      game: lineup?.game || stream?.game_name || null
-    };
-    const card = await renderDayCard(info, await getThumbnailMap(), {
-      whenLabel: 'LIVE NOW',
-      channel: twitchUrl().replace(/^https:\/\//, '')
-    });
-    return await uploadMedia(card, `tnt-live-${stream.id}.jpg`, 'image/jpeg');
+    const thumbnails = await getThumbnailMap();
+    image = await uploadMedia(await renderDayCard(info, thumbnails, options), `tnt-live-${stream.id}.jpg`, 'image/jpeg');
+    if (await includesInstagram(ids)) {
+      const portrait = await renderDayCard(info, thumbnails, { ...options, portrait: true });
+      instagramImage = await uploadMedia(portrait, `tnt-live-${stream.id}-portrait.jpg`, 'image/jpeg');
+    }
   } catch (err) {
-    console.error('Going live image failed, posting text only:', err);
-    return null;
+    console.error('Going live image failed:', err);
   }
+  return { image, instagramImage };
 }
 
 async function handleWentLive(client, stream) {
@@ -79,8 +84,9 @@ async function handleWentLive(client, stream) {
   let postizId = null;
   if (postizConfigured()) {
     try {
-      const image = await liveCard(lineup, stream, startedAt);
-      postizId = await createPost({ integrationIds: idsFromEnv('POSTIZ_LIVE_CHANNELS'), content: text, image, type: 'now' });
+      const ids = idsFromEnv('POSTIZ_LIVE_CHANNELS');
+      const images = await liveCard(lineup, stream, startedAt, ids);
+      postizId = await createPost({ integrationIds: ids, content: text, ...images, type: 'now' });
     } catch (err) {
       console.error('Postiz going live post failed:', err);
     }

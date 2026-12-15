@@ -49,7 +49,7 @@ Each part switches itself off if its settings in `.env` are blank, so you can tu
    Fill in `POSTIZ_API_URL` and `POSTIZ_API_KEY`, then list channel IDs with
    `docker compose run --rm discord-stream-calendar npm run postiz-channels`
    and paste the ones you want into `POSTIZ_LIVE_CHANNELS` / `POSTIZ_WEEKLY_CHANNELS`.
-   TikTok and YouTube are skipped automatically (they need video); Instagram needs an image, which every post now includes (the going live post uses a LIVE NOW card).
+   TikTok and YouTube are skipped automatically (they need video); Instagram needs an image, which every post now includes (the going live post uses a LIVE NOW card). Instagram gets portrait (4:5) versions of the cards and a portrait list for the weekly schedule, so nothing is cut off in the profile grid.
 4. Your Discord user ID into `REMINDER_DISCORD_USER_ID`. Make sure you allow DMs from server members for this server.
 5. `npm run deploy-commands` (adds `/schedule-post`), then `docker compose up -d --build`.
 6. Check `docker compose logs -f`: it says which features are off and why.

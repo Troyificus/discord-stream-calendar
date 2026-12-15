@@ -11,6 +11,8 @@
 const VIDEO_ONLY = new Set(['tiktok', 'youtube']);
 // Platforms that need an image attached.
 const NEEDS_IMAGE = new Set(['instagram', 'instagram-standalone', 'pinterest']);
+// Instagram gets its own portrait image when one is given (see instagramImage below).
+const INSTAGRAM = new Set(['instagram', 'instagram-standalone']);
 
 let integrationCache = null;
 let integrationCacheAt = 0;
@@ -97,8 +99,9 @@ export function uploadImage(buffer, filename) {
 
 // Sends one post to several channels. type: 'now', 'schedule' or 'draft' (saved in Postiz for
 // you to review, nothing is published). image: an uploaded image or video ({ id, path }).
+// instagramImage: optional portrait version of the image, used for Instagram channels instead.
 // Returns the first Postiz post ID (deleting it removes the whole group), or null if nothing was sent.
-export async function createPost({ integrationIds, content, image = null, type = 'now', date = new Date(), threadsTag = null }) {
+export async function createPost({ integrationIds, content, image = null, instagramImage = null, type = 'now', date = new Date(), threadsTag = null }) {
   if (!integrationIds.length) return null;
 
   const integrations = await listIntegrations();
@@ -113,13 +116,14 @@ export async function createPost({ integrationIds, content, image = null, type =
       console.warn(`Postiz: channel ${integration.name} is disabled, skipping.`);
       continue;
     }
-    if (VIDEO_ONLY.has(integration.identifier) || (NEEDS_IMAGE.has(integration.identifier) && !image)) {
+    const media = INSTAGRAM.has(integration.identifier) && instagramImage ? instagramImage : image;
+    if (VIDEO_ONLY.has(integration.identifier) || (NEEDS_IMAGE.has(integration.identifier) && !media)) {
       console.warn(`Postiz: ${integration.identifier} can't take this kind of post, skipping ${integration.name}.`);
       continue;
     }
     posts.push({
       integration: { id },
-      value: [{ content: contentFor(integration.identifier, content, threadsTag), image: image ? [image] : [] }],
+      value: [{ content: contentFor(integration.identifier, content, threadsTag), image: media ? [media] : [] }],
       settings: settingsFor(integration.identifier)
     });
   }
@@ -131,6 +135,13 @@ export async function createPost({ integrationIds, content, image = null, type =
     body: JSON.stringify({ type, date: date.toISOString(), shortLink: false, tags: [], posts })
   });
   return Array.isArray(result) ? result[0]?.postId ?? null : result?.postId ?? null;
+}
+
+// True if any of these channel IDs is an Instagram channel (so a portrait image is worth making).
+export async function includesInstagram(integrationIds) {
+  if (!integrationIds.length) return false;
+  const integrations = await listIntegrations();
+  return integrationIds.some((id) => INSTAGRAM.has(integrations.find((i) => i.id === id)?.identifier));
 }
 
 export async function deletePost(postId) {

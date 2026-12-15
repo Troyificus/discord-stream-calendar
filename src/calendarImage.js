@@ -312,9 +312,11 @@ export async function renderCalendarImage(months, dayInfo, thumbnails = {}, { sc
 // A single stream announcement card for the morning post: the game's thumbnail filling
 // the frame, darkened at the bottom, with "TONIGHT · 20:30 UK", the game name and the
 // channel address. 1200x675 (16:9), which every platform shows uncropped.
-export async function renderDayCard(info, thumbnails = {}, { whenLabel, channel = 'twitch.tv/tntnerds' } = {}) {
-  const W = 1200;
-  const H = 675;
+// portrait: 1080x1350 (4:5) for Instagram instead, with all text kept clear of the
+// sides that Instagram's 3:4 profile grid crops off.
+export async function renderDayCard(info, thumbnails = {}, { whenLabel, channel = 'twitch.tv/tntnerds', portrait = false } = {}) {
+  const W = portrait ? 1080 : 1200;
+  const H = portrait ? 1350 : 675;
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
@@ -345,9 +347,32 @@ export async function renderDayCard(info, thumbnails = {}, { whenLabel, channel 
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, W - 6, H - 6);
 
-  const left = 60;
   ctx.textBaseline = 'alphabetic';
 
+  if (portrait) {
+    const left = 90;
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillStyle = COLORS.goldLight;
+    strokedText(ctx, 'TNT NERDS', left, 120);
+
+    ctx.font = 'bold 96px sans-serif';
+    ctx.fillStyle = COLORS.text;
+    const lines = wrapText(ctx, (info.game || 'Stream').toUpperCase(), W - left * 2, 3);
+    const lineHeight = 104;
+    const firstY = H - 250 - (lines.length - 1) * lineHeight;
+    lines.forEach((line, i) => strokedText(ctx, line, left, firstY + i * lineHeight));
+
+    ctx.font = 'bold 52px sans-serif';
+    ctx.fillStyle = COLORS.goldLight;
+    strokedText(ctx, whenLabel || '', left, H - 160);
+
+    ctx.font = '34px sans-serif';
+    ctx.fillStyle = '#d8d4c8';
+    strokedText(ctx, channel, left, H - 95);
+    return canvas.toBuffer('image/jpeg', 90);
+  }
+
+  const left = 60;
   ctx.font = 'bold 30px sans-serif';
   ctx.fillStyle = COLORS.goldLight;
   strokedText(ctx, 'TNT NERDS', left, 80);
@@ -368,6 +393,92 @@ export async function renderDayCard(info, thumbnails = {}, { whenLabel, channel 
   ctx.fillStyle = '#d8d4c8';
   const cw = ctx.measureText(channel).width;
   strokedText(ctx, channel, W - left - cw, H - 80);
+
+  return canvas.toBuffer('image/jpeg', 90);
+}
+
+// The week's schedule as a 1080x1350 (4:5) portrait for Instagram: one row per scheduled
+// day (thumbnail behind, day, game and time on top), text clear of the sides that the
+// 3:4 profile grid crops. The calendar strip is too wide for Instagram, which only takes
+// images between 4:5 and 1.91:1.
+// heading: e.g. "Week of 16 Dec". dayInfo: Map of ISO date -> { game, start_time_utc }.
+export async function renderWeekPortrait(heading, dates, dayInfo, thumbnails = {}, { channel = 'twitch.tv/tntnerds' } = {}) {
+  const W = 1080;
+  const H = 1350;
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.textBaseline = 'alphabetic';
+
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, W - 6, H - 6);
+
+  const left = 80;
+  const right = W - 80;
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillStyle = COLORS.goldLight;
+  strokedText(ctx, 'TNT NERDS', left, 110);
+  ctx.font = 'bold 60px sans-serif';
+  ctx.fillStyle = COLORS.text;
+  strokedText(ctx, heading.toUpperCase(), left, 180);
+
+  const days = dates.filter((d) => dayInfo.get(d));
+  const images = await loadThumbnailImages(days, dayInfo, thumbnails);
+  const areaTop = 225;
+  const areaBottom = H - 130;
+  const gap = 14;
+  const rowH = Math.min(240, (areaBottom - areaTop - gap * Math.max(0, days.length - 1)) / Math.max(1, days.length));
+  const total = days.length * rowH + gap * Math.max(0, days.length - 1);
+  let y = areaTop + (areaBottom - areaTop - total) / 2;
+
+  for (const date of days) {
+    const info = dayInfo.get(date);
+    const url = info.game ? thumbnails[info.game.trim().toLowerCase()] : undefined;
+    const img = url ? images.get(url) : undefined;
+    const w = right - left;
+    if (img) {
+      drawCover(ctx, img, left, y, w, rowH);
+    } else {
+      ctx.fillStyle = COLORS.cell;
+      ctx.fillRect(left, y, w, rowH);
+    }
+    const shade = ctx.createLinearGradient(left, 0, right, 0);
+    shade.addColorStop(0, 'rgba(10,10,12,0.92)');
+    shade.addColorStop(0.65, 'rgba(10,10,12,0.55)');
+    shade.addColorStop(1, 'rgba(10,10,12,0.25)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(left, y, w, rowH);
+    ctx.strokeStyle = COLORS.border;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(left, y, w, rowH);
+
+    const dayLabel = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric' })
+      .format(new Date(`${date}T12:00:00Z`)).toUpperCase();
+    const time = info.start_time_utc ? `${formatUKTime(info.start_time_utc)} UK` : 'TIME TBC';
+    const mid = y + rowH / 2;
+
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillStyle = COLORS.goldLight;
+    strokedText(ctx, dayLabel, left + 24, mid - 14);
+
+    ctx.font = 'bold 30px sans-serif';
+    const tw = ctx.measureText(time).width;
+    strokedText(ctx, time, right - 24 - tw, mid - 14);
+
+    ctx.font = 'bold 44px sans-serif';
+    ctx.fillStyle = COLORS.text;
+    const [game] = wrapText(ctx, (info.game || 'Game tbc').toUpperCase(), w - 48, 1);
+    strokedText(ctx, game, left + 24, mid + 40);
+
+    y += rowH + gap;
+  }
+
+  ctx.font = '32px sans-serif';
+  ctx.fillStyle = '#d8d4c8';
+  strokedText(ctx, `All times UK · ${channel}`, left, H - 70);
 
   return canvas.toBuffer('image/jpeg', 90);
 }

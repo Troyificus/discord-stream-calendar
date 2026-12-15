@@ -5,7 +5,7 @@ import { getDayInfo } from './roster.js';
 import { renderDayCard } from './calendarImage.js';
 import { getThumbnailMap } from './gameThumbnails.js';
 import { claim, markPosted, unclaim } from './socialLog.js';
-import { postizConfigured, createPost, uploadMedia, idsFromEnv } from './postiz.js';
+import { postizConfigured, createPost, uploadMedia, idsFromEnv, includesInstagram } from './postiz.js';
 import { announceInDiscord, twitchUrl, withHashtags, getGlobalHashtags } from './announce.js';
 import { ukParts, formatUkTime } from './ukTime.js';
 
@@ -42,11 +42,29 @@ export function buildMorningText(info, globalTags = '') {
 // Today's card and text, or null if there's no stream with a game and time today.
 async function buildMorning(info) {
   const time = formatUkTime(info.start_time_utc);
-  const card = await renderDayCard(info, await getThumbnailMap(), {
+  const thumbnails = await getThumbnailMap();
+  const options = {
     whenLabel: `${whenWord(info.start_time_utc).toUpperCase()} · ${time} UK`,
     channel: twitchUrl().replace(/^https:\/\//, '')
-  });
-  return { card, text: buildMorningText(info, await getGlobalHashtags()) };
+  };
+  const card = await renderDayCard(info, thumbnails, options);
+  const portraitCard = () => renderDayCard(info, thumbnails, { ...options, portrait: true });
+  return { card, portraitCard, text: buildMorningText(info, await getGlobalHashtags()) };
+}
+
+// Uploads the card to Postiz, plus a portrait version when one of the channels is Instagram.
+// If the portrait one fails, Instagram just gets the normal card.
+async function uploadCards(card, portraitCard, ids, name) {
+  const image = await uploadMedia(card, `${name}.jpg`, 'image/jpeg');
+  let instagramImage = null;
+  if (await includesInstagram(ids)) {
+    try {
+      instagramImage = await uploadMedia(await portraitCard(), `${name}-portrait.jpg`, 'image/jpeg');
+    } catch (err) {
+      console.error('Portrait card for Instagram failed, using the normal one:', err);
+    }
+  }
+  return { image, instagramImage };
 }
 
 // Sends today's morning post to just the given Postiz channels: no Discord, and it
@@ -55,9 +73,9 @@ export async function postMorningTo(integrationIds) {
   const today = ukParts().isoDate;
   const info = (await getDayInfo([today])).get(today);
   if (!info?.game || !info.start_time_utc) return 'No stream with a game and time today.';
-  const { card, text } = await buildMorning(info);
-  const media = await uploadMedia(card, `tnt-today-${today}.jpg`, 'image/jpeg');
-  const postId = await createPost({ integrationIds, content: text, image: media, type: 'now' });
+  const { card, portraitCard, text } = await buildMorning(info);
+  const images = await uploadCards(card, portraitCard, integrationIds, `tnt-today-${today}`);
+  const postId = await createPost({ integrationIds, content: text, ...images, type: 'now' });
   return postId ? `Posted (${postId}): ${text.split('\n')[0]}` : 'Postiz skipped every channel given.';
 }
 
@@ -73,14 +91,14 @@ export async function postMorning(client, { force = false } = {}) {
 
   if (!(await claim('morning', today))) return 'Already posted this morning.';
   try {
-    const { card, text } = await buildMorning(info);
+    const { card, portraitCard, text } = await buildMorning(info);
 
     await announceInDiscord(client, { content: text, files: [new AttachmentBuilder(card, { name: 'today.jpg' })] });
 
     let postId = null;
     if (postizConfigured() && channels().length) {
-      const media = await uploadMedia(card, `tnt-today-${today}.jpg`, 'image/jpeg');
-      postId = await createPost({ integrationIds: channels(), content: text, image: media, type: 'now' });
+      const images = await uploadCards(card, portraitCard, channels(), `tnt-today-${today}`);
+      postId = await createPost({ integrationIds: channels(), content: text, ...images, type: 'now' });
     }
     await markPosted('morning', today, postId);
     return `Posted: ${text.split('\n')[0]}`;

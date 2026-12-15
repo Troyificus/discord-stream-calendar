@@ -1,10 +1,10 @@
 import { AttachmentBuilder } from 'discord.js';
 import { getDayInfo } from './roster.js';
-import { renderCalendarImage } from './calendarImage.js';
+import { renderCalendarImage, renderWeekPortrait } from './calendarImage.js';
 import { getThumbnailMap } from './gameThumbnails.js';
 import { weekdayAbbr } from './embedBuilder.js';
 import { claim, getEntry, markPosted } from './socialLog.js';
-import { postizConfigured, createPost, deletePost, uploadMedia, idsFromEnv } from './postiz.js';
+import { postizConfigured, createPost, deletePost, uploadMedia, idsFromEnv, includesInstagram } from './postiz.js';
 import { announceInDiscord, twitchUrl, withHashtags, getGlobalHashtags, MAX_POST_LENGTH } from './announce.js';
 import { ukParts, addDays, mondayOf, ukLocalToDate, formatUkTime } from './ukTime.js';
 
@@ -73,10 +73,23 @@ export async function publishWeek(client, weekStart, { fromDate = null } = {}) {
   }
 
   const media = await uploadMedia(image, `tnt-schedule-${weekStart}.jpg`, 'image/jpeg');
+  // Instagram can't take the wide calendar strip, so it gets a portrait list instead.
+  let instagramImage = null;
+  if (await includesInstagram(channels)) {
+    try {
+      const portrait = await renderWeekPortrait(`Week of ${prettyDate(weekStart)}`, dates, scheduled, thumbnails, {
+        channel: twitchUrl().replace(/^https:\/\//, '')
+      });
+      instagramImage = await uploadMedia(portrait, `tnt-schedule-${weekStart}-portrait.jpg`, 'image/jpeg');
+    } catch (err) {
+      console.error('Portrait schedule for Instagram failed (Instagram may reject the wide image):', err);
+    }
+  }
   const postId = await createPost({
     integrationIds: channels,
     content: text,
     image: media,
+    instagramImage,
     type: stillScheduled ? 'schedule' : 'now',
     date: stillScheduled ? publishAt : new Date(),
     // Threads allows one tag: the schedule post always uses this one there.
