@@ -6,7 +6,8 @@
     "start": "node src/index.js",
     "deploy-commands": "node src/deploy-commands.js",
     "postiz-channels": "node src/postiz-channels.js",
-    "twitch-clips-auth": "node src/twitch-clips-auth.js"
+    "twitch-clips-auth": "node src/twitch-clips-auth.js",
+    "morning-to": "node src/morning-to.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.7",

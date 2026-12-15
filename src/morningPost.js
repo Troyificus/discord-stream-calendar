@@ -39,6 +39,28 @@ export function buildMorningText(info, globalTags = '') {
   return withHashtags(template(whenWord(info.start_time_utc), time, info.game, twitchUrl()), info.hashtags, globalTags);
 }
 
+// Today's card and text, or null if there's no stream with a game and time today.
+async function buildMorning(info) {
+  const time = formatUkTime(info.start_time_utc);
+  const card = await renderDayCard(info, await getThumbnailMap(), {
+    whenLabel: `${whenWord(info.start_time_utc).toUpperCase()} · ${time} UK`,
+    channel: twitchUrl().replace(/^https:\/\//, '')
+  });
+  return { card, text: buildMorningText(info, await getGlobalHashtags()) };
+}
+
+// Sends today's morning post to just the given Postiz channels: no Discord, and it
+// doesn't count as the day's morning post. For catching up a newly connected channel.
+export async function postMorningTo(integrationIds) {
+  const today = ukParts().isoDate;
+  const info = (await getDayInfo([today])).get(today);
+  if (!info?.game || !info.start_time_utc) return 'No stream with a game and time today.';
+  const { card, text } = await buildMorning(info);
+  const media = await uploadMedia(card, `tnt-today-${today}.jpg`, 'image/jpeg');
+  const postId = await createPost({ integrationIds, content: text, image: media, type: 'now' });
+  return postId ? `Posted (${postId}): ${text.split('\n')[0]}` : 'Postiz skipped every channel given.';
+}
+
 // Posts today's announcement if there's a stream today that hasn't started yet.
 // Returns a short summary for logs.
 export async function postMorning(client, { force = false } = {}) {
@@ -51,12 +73,7 @@ export async function postMorning(client, { force = false } = {}) {
 
   if (!(await claim('morning', today))) return 'Already posted this morning.';
   try {
-    const time = formatUkTime(info.start_time_utc);
-    const card = await renderDayCard(info, await getThumbnailMap(), {
-      whenLabel: `${whenWord(info.start_time_utc).toUpperCase()} · ${time} UK`,
-      channel: twitchUrl().replace(/^https:\/\//, '')
-    });
-    const text = buildMorningText(info, await getGlobalHashtags());
+    const { card, text } = await buildMorning(info);
 
     await announceInDiscord(client, { content: text, files: [new AttachmentBuilder(card, { name: 'today.jpg' })] });
 
