@@ -7,6 +7,7 @@ import { startWeeklyLoop, postScheduleNow } from './weeklyPost.js';
 import { clipsEnabled, processClips } from './clips.js';
 import { startMorningLoop, postMorning } from './morningPost.js';
 import { startYouTubeWatcher } from './youtubeWatcher.js';
+import { startThreadsTokenRefresh } from './livePostCleanup.js';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
@@ -33,6 +34,7 @@ client.once('clientReady', () => {
   startWeeklyLoop(client);
   startMorningLoop(client);
   startYouTubeWatcher(client);
+  startThreadsTokenRefresh();
 });
 
 const ADMIN_COMMANDS = {

@@ -8,6 +8,7 @@ import { ukParts } from './ukTime.js';
 import { announceInDiscord, twitchUrl, withHashtags, getGlobalHashtags } from './announce.js';
 import { createReminder } from './reminders.js';
 import { clipsEnabled, processClips, reminderNote } from './clips.js';
+import { cleanupEnabled, deleteLivePosts } from './livePostCleanup.js';
 
 const POLL_MS = 60 * 1000;
 // Twitch can briefly report a stream as offline (dropped connection, OBS restart).
@@ -97,6 +98,9 @@ async function handleWentLive(client, stream) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function handleStreamEnded(client, ended) {
+  // The stream's over, so the "live now" posts are out of date: remove them.
+  if (cleanupEnabled()) await deleteLivePosts(ended.startedAt);
+
   // Clips first (for every stream, whoever was on), so the reminder can list them.
   let clipResult = null;
   if (clipsEnabled()) {
