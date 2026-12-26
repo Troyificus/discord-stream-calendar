@@ -48,18 +48,19 @@ async function buildMorning(info) {
     channel: twitchUrl().replace(/^https:\/\//, '')
   };
   const card = await renderDayCard(info, thumbnails, options);
-  const portraitCard = () => renderDayCard(info, thumbnails, { ...options, portrait: true });
+  // Instagram gets the morning post as a full height Story, gone by itself after 24 hours.
+  const portraitCard = () => renderDayCard(info, thumbnails, { ...options, story: true });
   return { card, portraitCard, text: buildMorningText(info, await getGlobalHashtags()) };
 }
 
-// Uploads the card to Postiz, plus a portrait version when one of the channels is Instagram.
-// If the portrait one fails, Instagram just gets the normal card.
+// Uploads the card to Postiz, plus a 9:16 Story version when one of the channels is Instagram.
+// If the Story one fails, Instagram just gets the normal card.
 async function uploadCards(card, portraitCard, ids, name) {
   const image = await uploadMedia(card, `${name}.jpg`, 'image/jpeg');
   let instagramImage = null;
   if (await includesInstagram(ids)) {
     try {
-      instagramImage = await uploadMedia(await portraitCard(), `${name}-portrait.jpg`, 'image/jpeg');
+      instagramImage = await uploadMedia(await portraitCard(), `${name}-story.jpg`, 'image/jpeg');
     } catch (err) {
       console.error('Portrait card for Instagram failed, using the normal one:', err);
     }
@@ -75,7 +76,7 @@ export async function postMorningTo(integrationIds) {
   if (!info?.game || !info.start_time_utc) return 'No stream with a game and time today.';
   const { card, portraitCard, text } = await buildMorning(info);
   const images = await uploadCards(card, portraitCard, integrationIds, `tnt-today-${today}`);
-  const postId = await createPost({ integrationIds, content: text, ...images, type: 'now' });
+  const postId = await createPost({ integrationIds, content: text, ...images, instagramPostType: 'story', type: 'now' });
   return postId ? `Posted (${postId}): ${text.split('\n')[0]}` : 'Postiz skipped every channel given.';
 }
 
@@ -98,7 +99,7 @@ export async function postMorning(client, { force = false } = {}) {
     let postId = null;
     if (postizConfigured() && channels().length) {
       const images = await uploadCards(card, portraitCard, channels(), `tnt-today-${today}`);
-      postId = await createPost({ integrationIds: channels(), content: text, ...images, type: 'now' });
+      postId = await createPost({ integrationIds: channels(), content: text, ...images, instagramPostType: 'story', type: 'now' });
     }
     await markPosted('morning', today, postId);
     return `Posted: ${text.split('\n')[0]}`;
