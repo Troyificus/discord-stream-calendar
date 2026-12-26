@@ -54,8 +54,10 @@ async function liveCard(lineup, stream, startedAt, ids) {
     const thumbnails = await getThumbnailMap();
     image = await uploadMedia(await renderDayCard(info, thumbnails, options), `tnt-live-${stream.id}.jpg`, 'image/jpeg');
     if (await includesInstagram(ids)) {
-      const portrait = await renderDayCard(info, thumbnails, { ...options, portrait: true });
-      instagramImage = await uploadMedia(portrait, `tnt-live-${stream.id}-portrait.jpg`, 'image/jpeg');
+      // Instagram gets the going live post as a Story: full height, and Instagram removes
+      // it by itself after 24 hours (its API can't delete feed posts for this account).
+      const storyCard = await renderDayCard(info, thumbnails, { ...options, story: true });
+      instagramImage = await uploadMedia(storyCard, `tnt-live-${stream.id}-story.jpg`, 'image/jpeg');
     }
   } catch (err) {
     console.error('Going live image failed:', err);
@@ -87,7 +89,7 @@ async function handleWentLive(client, stream) {
     try {
       const ids = idsFromEnv('POSTIZ_LIVE_CHANNELS');
       const images = await liveCard(lineup, stream, startedAt, ids);
-      postizId = await createPost({ integrationIds: ids, content: text, ...images, type: 'now' });
+      postizId = await createPost({ integrationIds: ids, content: text, ...images, instagramPostType: 'story', type: 'now' });
     } catch (err) {
       console.error('Postiz going live post failed:', err);
     }

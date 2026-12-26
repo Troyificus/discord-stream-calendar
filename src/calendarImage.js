@@ -314,9 +314,11 @@ export async function renderCalendarImage(months, dayInfo, thumbnails = {}, { sc
 // channel address. 1200x675 (16:9), which every platform shows uncropped.
 // portrait: 1080x1350 (4:5) for Instagram instead, with all text kept clear of the
 // sides that Instagram's 3:4 profile grid crops off.
-export async function renderDayCard(info, thumbnails = {}, { whenLabel, channel = 'twitch.tv/tntnerds', portrait = false } = {}) {
-  const W = portrait ? 1080 : 1200;
-  const H = portrait ? 1350 : 675;
+// story: 1080x1920 (9:16) for Instagram Stories, with text kept out of the top and bottom
+// bands that Instagram covers with the progress bar, profile name and reply box.
+export async function renderDayCard(info, thumbnails = {}, { whenLabel, channel = 'twitch.tv/tntnerds', portrait = false, story = false } = {}) {
+  const W = portrait || story ? 1080 : 1200;
+  const H = story ? 1920 : portrait ? 1350 : 675;
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
@@ -348,6 +350,30 @@ export async function renderDayCard(info, thumbnails = {}, { whenLabel, channel 
   ctx.strokeRect(3, 3, W - 6, H - 6);
 
   ctx.textBaseline = 'alphabetic';
+
+  if (story) {
+    const left = 90;
+    ctx.font = 'bold 40px sans-serif';
+    ctx.fillStyle = COLORS.goldLight;
+    strokedText(ctx, 'TNT NERDS', left, 330);
+
+    ctx.font = 'bold 110px sans-serif';
+    ctx.fillStyle = COLORS.text;
+    const lines = wrapText(ctx, (info.game || 'Stream').toUpperCase(), W - left * 2, 3);
+    const lineHeight = 118;
+    const firstY = H - 640 - (lines.length - 1) * lineHeight;
+    lines.forEach((line, i) => strokedText(ctx, line, left, firstY + i * lineHeight));
+
+    ctx.font = 'bold 64px sans-serif';
+    ctx.fillStyle = COLORS.goldLight;
+    strokedText(ctx, whenLabel || '', left, H - 520);
+
+    // Stories posted through the API can't have link stickers, so the address is big.
+    ctx.font = 'bold 50px sans-serif';
+    ctx.fillStyle = COLORS.text;
+    strokedText(ctx, channel, left, H - 430);
+    return canvas.toBuffer('image/jpeg', 90);
+  }
 
   if (portrait) {
     const left = 90;

@@ -73,13 +73,13 @@ function contentFor(identifier, content, threadsTag) {
   return keepFirstHashtag(content);
 }
 
-function settingsFor(identifier) {
+function settingsFor(identifier, { instagramPostType = 'post' } = {}) {
   switch (identifier) {
     case 'x':
       return { __type: 'x', who_can_reply_post: 'everyone' };
     case 'instagram':
     case 'instagram-standalone':
-      return { __type: identifier, post_type: 'post', collaborators: [] };
+      return { __type: identifier, post_type: instagramPostType, collaborators: [] };
     default:
       return { __type: identifier };
   }
@@ -100,8 +100,9 @@ export function uploadImage(buffer, filename) {
 // Sends one post to several channels. type: 'now', 'schedule' or 'draft' (saved in Postiz for
 // you to review, nothing is published). image: an uploaded image or video ({ id, path }).
 // instagramImage: optional portrait version of the image, used for Instagram channels instead.
+// instagramPostType: 'post' (feed) or 'story' (gone after 24 hours; the caption isn't shown).
 // Returns the first Postiz post ID (deleting it removes the whole group), or null if nothing was sent.
-export async function createPost({ integrationIds, content, image = null, instagramImage = null, type = 'now', date = new Date(), threadsTag = null }) {
+export async function createPost({ integrationIds, content, image = null, instagramImage = null, instagramPostType = 'post', type = 'now', date = new Date(), threadsTag = null }) {
   if (!integrationIds.length) return null;
 
   const integrations = await listIntegrations();
@@ -124,7 +125,7 @@ export async function createPost({ integrationIds, content, image = null, instag
     posts.push({
       integration: { id },
       value: [{ content: contentFor(integration.identifier, content, threadsTag), image: media ? [media] : [] }],
-      settings: settingsFor(integration.identifier)
+      settings: settingsFor(integration.identifier, { instagramPostType })
     });
   }
   if (!posts.length) return null;
